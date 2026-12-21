@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Simulador Rasti OKi 2</title>
+<style>
+:root{--bg:#0b1118;--panel:#141f2b;--panel2:#0e1822;--line:#2a3b4d;--txt:#e8f1f8;--muted:#9db0c1;--green:#42dda6;--yellow:#ffd166;--red:#ff657a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:14px system-ui,Segoe UI,Arial}
+header{padding:15px 20px;border-bottom:1px solid var(--line);background:#111c27;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:20px;margin:0}h2{font-size:15px;margin:0 0 10px}h3{font-size:13px;margin:0 0 8px;color:#c8d8e5}
+.sub{color:var(--muted);font-size:12px;margin-top:4px}.layout{max-width:1600px;margin:auto;padding:14px;display:grid;grid-template-columns:minmax(330px,1.05fr) minmax(330px,1fr) minmax(270px,.78fr);gap:12px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:13px;min-width:0}.editor textarea{width:100%;height:570px;background:#070d13;color:#c8f7df;border:1px solid #31485a;border-radius:8px;padding:12px;font:12px/1.55 Consolas,monospace;resize:vertical}
+button,select{background:#26394a;color:var(--txt);border:1px solid #3b5368;border-radius:7px;padding:8px 11px;cursor:pointer;font-weight:650}button.primary{background:var(--green);color:#052319;border-color:var(--green)}button.danger{background:#492633;border-color:#75404f}button:disabled{opacity:.4;cursor:not-allowed}
+.actions{display:flex;gap:7px;flex-wrap:wrap;margin:9px 0}.note{font-size:11px;color:var(--muted);line-height:1.5}
+.robotstage{height:245px;border:1px solid #33495b;border-radius:9px;position:relative;overflow:hidden;background:radial-gradient(#263746 1px,transparent 1px) 0 0/18px 18px,#0a131b}
+.robot{position:absolute;left:50%;top:62%;width:155px;height:105px;transform:translate(-50%,-50%) rotate(0deg);transition:left .2s,top .2s,transform .2s}
+.body{position:absolute;inset:8px 25px;background:linear-gradient(145deg,#42dba6,#087257);border:3px solid #9affd5;border-radius:20px;box-shadow:0 0 22px #26d39b55}
+.wheel{position:absolute;top:26px;width:25px;height:57px;border-radius:8px;background:repeating-linear-gradient(0deg,#18232b 0 7px,#647684 7px 10px);border:2px solid #8799a5}.wheel.l{left:8px}.wheel.r{right:8px}.wheel.turn{animation:roll .18s linear infinite}@keyframes roll{to{background-position:0 17px}}
+.front{position:absolute;top:-5px;left:68px;color:var(--yellow);font-size:22px}
+.oled{height:150px;background:#030b08;border:5px solid #607782;border-radius:7px;color:#69ffab;padding:9px;font:12px/1.3 monospace;white-space:pre-wrap;overflow:hidden;position:relative}
+.oled:before{content:"OLED SH1106 · 128×64";position:absolute;right:7px;top:4px;color:#376b53;font-size:9px}
+.buzzer{text-align:center;padding:9px;border:1px solid var(--line);border-radius:8px;margin-top:9px;color:var(--yellow);background:#101923}
+.metrics{display:grid;grid-template-columns:repeat(2,1fr);gap:7px;margin:9px 0}.metric{padding:8px;background:var(--panel2);border:1px solid var(--line);border-radius:7px;color:var(--muted);font-size:11px}.metric b{display:block;color:var(--txt);font-size:13px;margin-top:3px}
+.ports{display:grid;grid-template-columns:repeat(2,1fr);gap:7px}.port{background:var(--panel2);border:1px solid #34495b;border-radius:8px;padding:8px;min-width:0}.porthead{display:flex;justify-content:space-between;align-items:center}.porthead b{font-size:15px}.tag{font-size:9px;padding:3px 5px;border-radius:5px;background:#233a49;color:#a8c7d9}.portdesc{font-size:10px;color:var(--muted);min-height:30px;margin:5px 0}.portstate{font:10px monospace;color:#9fb8c8}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#3b4853;margin-right:5px}.dot.on{background:#ff525f;box-shadow:0 0 9px #ff525f}.port button{width:100%;padding:5px;margin-top:5px;font-size:10px}
+.hardware{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:9px}.module{border:1px solid var(--line);background:var(--panel2);border-radius:8px;padding:8px;font-size:11px}.module strong{display:block;margin-bottom:4px}.module span{color:var(--muted)}
+.config{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:9px 0}.config select{font-size:11px;padding:5px}
+.log{height:160px;overflow:auto;background:#080f16;border:1px solid #263949;border-radius:8px;padding:8px;font:11px/1.5 Consolas,monospace;color:#b8cbd9;margin-top:8px}
+.log div{border-bottom:1px solid #172632;padding:2px 0}.ok{color:var(--green)}.warn{color:var(--yellow)}.err{color:var(--red)}
+@media(max-width:1050px){.layout{grid-template-columns:1fr 1fr}.portscol{grid-column:1/-1}.ports{grid-template-columns:repeat(4,1fr)}}
+@media(max-width:680px){.layout{grid-template-columns:1fr}.portscol{grid-column:auto}.ports{grid-template-columns:repeat(2,1fr)}.editor textarea{height:380px}}
+</style></head><body>
+<header><div><h1>🤖 Simulador Rasti OKi 2</h1><div class="sub">Modelo de hardware por conectores reales A–H · intérprete Arduino visual</div></div><div><span class="tag">SIMULACIÓN LOCAL</span></div></header>
+<main class="layout">
+<section class="panel editor"><h2>1. Sketch Arduino</h2>
+<textarea id="code" spellcheck="false">#include <Arduino.h>
+#include <Wire.h>
+#include <U8glib.h>
+#include <DCMotorRastiDual.h>
+
+DCMotorRastiDual motorDual;
+U8GLIB_SH1106_128X64 u8g(U8G_I2C_OPT_NONE);
+
+void setup() {
+  pinMode(13, OUTPUT);
+  u8g.firstPage();
+  do {
+    u8g.setFont(u8g_font_6x10);
+    u8g.drawStr(0, 18, "RASTI OKI 2");
+    u8g.drawStr(0, 36, "Listo para mover");
+  } while (u8g.nextPage());
+}
+
+void loop() {
+  if (digitalRead(9) == HIGH) {
+    motorDual.motorDual(1, 0, 1, 100);
+  } else {
+    motorDual.motorDual(1, 0, 1, 0);
+  }
+}</textarea>
+<div class="actions"><button class="primary" id="run">▶ Ejecutar</button><button id="pause">Ⅱ Pausar</button><button id="step">Paso</button><button class="danger" id="reset">↺ Reiniciar</button></div>
+<div class="note">El simulador interpreta un subconjunto de Arduino/C++ y APIs Rasti conocidas. No compila cualquier sketch ni reemplaza el firmware físico. Las acciones detectadas se ejecutan en ciclos para poder leer pulsadores y sensores.</div>
+<h3 style="margin-top:13px">Teclas de control</h3><div class="note">F / Espacio: pulsador conectado al puerto F (entrada D9). A–E y G–H: entradas virtuales de prueba cuando el módulo seleccionado lo permite. También podés mantener pulsado el botón de cada puerto.</div>
+</section>
+<section class="panel"><h2>2. Robot, OLED y estado</h2>
+<div class="robotstage"><div class="robot" id="robot"><div class="front">▲</div><div class="wheel l" id="wl"></div><div class="wheel r" id="wr"></div><div class="body"></div></div></div>
+<div class="metrics"><div class="metric">Movimiento<b id="motion">Detenido</b></div><div class="metric">Motores G / H<b id="motors">0 / 0</b></div><div class="metric">Buzzer D13<b id="buzz">Apagado</b></div><div class="metric">Ciclo loop<b id="cycle">—</b></div></div>
+<h3>Pantalla integrada</h3><div class="oled" id="oled">Rasti OKi 2
+OLED SH1106 128x64
+Esperando sketch…</div>
+<div class="buzzer" id="sound">♫ Buzzer interno D13 · apagado</div>
+<h3 style="margin-top:12px">Sensores virtuales</h3>
+<div class="config"><label class="note">Ultrasonido F · distancia</label><input id="distance" type="range" min="2" max="200" value="45"><b id="distval">45 cm</b></div>
+<div class="config"><label class="note">Luz F · valor analógico</label><input id="light" type="range" min="0" max="1023" value="600"><b id="lightval">600</b></div>
+<div class="config"><label class="note">Temperatura B</label><input id="temp" type="range" min="0" max="50" value="24"><b id="tempval">24 °C</b></div>
+</section>
+<section class="panel portscol"><h2>3. Placa y conectores OKi 2</h2><div class="note">No son ocho GPIO consecutivos: cada conector agrupa señales distintas. G y H son salidas de motor.</div>
+<div class="ports" id="ports"></div>
+<div class="hardware">
+<div class="module"><strong>🖥 OLED integrada</strong><span>I²C por D · SH1106 128×64</span></div>
+<div class="module"><strong>♫ Buzzer</strong><span>D13 interno de la placa</span></div>
+<div class="module"><strong>⚙ Motor 1</strong><span>Puerto G · driver CC1</span></div>
+<div class="module"><strong>⚙ Motor 2</strong><span>Puerto H · driver CC2</span></div>
+<div class="module"><strong>🔘 Pulsador</strong><span>Puerto F · D9 (tecla F / Espacio)</span></div>
+<div class="module"><strong>🔴 LED bicolor</strong><span>Puerto A · módulo seleccionable</span></div>
+</div>
+<h3 style="margin-top:12px">Registro de ejecución</h3><div class="log" id="log">Listo. Ejecutá el sketch para comenzar.</div>
+</section></main>
+<script>
+const $=id=>document.getElementById(id);
+const PORTS={
+ A:{desc:"AD3 · D11 PWM",pins:[3,11],mods:["LED bicolor","Entrada digital","Analógico"]},
+ B:{desc:"AD2 · D12",pins:[2,12],mods:["Temperatura/humedad","Micrófono","Humedad suelo","Gas","Encoder","Sigue líneas","Entrada digital"]},
+ C:{desc:"AD0 · D10 PWM",pins:[0,10],mods:["Servomotor","Entrada digital","Analógico"]},
+ D:{desc:"AD4 · AD5 · I²C",pins:["A4","A5"],mods:["I²C / OLED","Entrada analógica"]},
+ E:{desc:"D0 RX · D1 TX",pins:[0,1],mods:["Serial","Entrada digital"]},
+ F:{desc:"D9 PWM · AD1",pins:[9,1],mods:["Pulsador","Ultrasonido","Sensor de luz","Entrada digital"]},
+ G:{desc:"Driver motor CC1",pins:[],mods:["Motor CC1"]},
+ H:{desc:"Driver motor CC2",pins:[],mods:["Motor CC2"]}
+};
+let states={},running=false,paused=false,cycle=0,interval=null,pc=0,events=[],loopEvents=[],pos={x:50,y:62,a:0},audio=null;
+Object.keys(PORTS).forEach(k=>states[k]={pressed:false,led:false,mode:"INPUT",module:PORTS[k].mods[0],value:0});
+function log(t,cls=""){let d=document.createElement("div");d.className=cls;d.textContent="› "+t;$("log").appendChild(d);$("log").scrollTop=$("log").scrollHeight}
+function renderPorts(){
+ $("ports").innerHTML="";
+ Object.entries(PORTS).forEach(([k,p])=>{
+  let d=document.createElement("div");d.className="port";
+  d.innerHTML=`<div class="porthead"><b>Puerto ${k}</b><span class="tag">${p.pins.length?p.pins.join(" / "):"MOTOR"}</span></div><div class="portdesc">${p.desc}</div><div class="portstate"><i class="dot" id="dot${k}"></i><span id="state${k}">Sin señal</span></div><select id="mod${k}" aria-label="Módulo ${k}">${p.mods.map(m=>`<option>${m}</option>`).join("")}</select><button id="btn${k}">Mantener pulsado</button>`;
+  $("ports").appendChild(d);
+  $("mod"+k).value=states[k].module;
+  $("mod"+k).onchange=e=>{states[k].module=e.target.value;log(`Módulo ${e.target.value} conectado al puerto ${k}`)};
+  let b=$("btn"+k);b.onpointerdown=e=>{e.preventDefault();setInput(k,true)};["pointerup","pointerleave","pointercancel"].forEach(ev=>b.addEventListener(ev,()=>setInput(k,false)));
+ });
+}
+function setInput(k,v){states[k].pressed=v;$("btn"+k).textContent=v?"Pulsado":"Mantener pulsado";$("dot"+k).classList.toggle("on",v);$("state"+k).textContent=v?"Entrada HIGH":"Entrada LOW"}
+function pinRead(pin){
+ if(pin===9||pin===1)return states.F.pressed?1:0;
+ if(pin===3||pin===11)return states.A.pressed?1:0;
+ if(pin===2||pin===12)return states.B.pressed?1:0;
+ if(pin===0||pin===10)return states.C.pressed?1:0;
+ if(pin===4||pin===5)return 0;
+ return 0;
+}
+function analogRead(pin){if(pin===1)return +$("light").value;if(pin===2)return +$("temp").value*10;if(pin===3)return states.A.pressed?1023:0;if(pin===0)return states.C.pressed?1023:0;return 0}
+function updateMetric(id,v){$(id).textContent=v}
+function motor(left,right,ms=0){
+ left=Math.max(-255,Math.min(255,left));right=Math.max(-255,Math.min(255,right));
+ updateMetric("motors",left+" / "+right);updateMetric("motion",left===0&&right===0?"Detenido":left===right?(left>0?"Avanzando":"Retrocediendo"):(left<0?"Girando izquierda":"Girando derecha"));
+ $("wl").classList.toggle("turn",left!==0);$("wr").classList.toggle("turn",right!==0);
+ if(left===0&&right===0)return;
+ let d=Math.max(.5,Math.abs(left+right)/510)*1.5;
+ if(left===right){pos.x+=Math.sin(pos.a*Math.PI/180)*d*(left>0?1:-1);pos.y-=Math.cos(pos.a*Math.PI/180)*d*(left>0?1:-1)}
+ else pos.a+=(right-left)/255*8;
+ pos.x=Math.max(8,Math.min(92,pos.x));pos.y=Math.max(30,Math.min(88,pos.y));
+ $("robot").style.left=pos.x+"%";$("robot").style.top=pos.y+"%";$("robot").style.transform=`translate(-50%,-50%) rotate(${pos.a}deg)`;
+}
+function oledPrint(text){$("oled").textContent=String(text);log("OLED: "+String(text).replace(/\n/g," | "))}
+function beep(freq,dur){updateMetric("buzz",freq+" Hz");$("sound").textContent=`♫ Buzzer D13 · ${freq} Hz`;try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();let o=audio.createOscillator(),g=audio.createGain();o.frequency.value=freq;o.connect(g);g.connect(audio.destination);g.gain.value=.035;o.start();o.stop(audio.currentTime+Math.min(dur,3000)/1000);setTimeout(()=>{updateMetric("buzz","Apagado");$("sound").textContent="♫ Buzzer interno D13 · apagado"},Math.min(dur,3000))}catch(e){}}
+function mapPin(pin){if(pin===11||pin===3)return"A";if(pin===12||pin===2)return"B";if(pin===10||pin===0)return"C";if(pin===9||pin===1)return"F";if(pin===4||pin===5)return"D";if(pin===0)return"E";return null}
+function parse(){
+ let src=$("code").value.replace(/\/\/.*$/gm,""),out=[];
+ const add=(re,fn)=>{for(const m of src.matchAll(re))out.push({...fn(m),at:m.index})};
+ add(/pinMode\s*\(\s*(\d+)\s*,\s*(OUTPUT|INPUT_PULLUP|INPUT)\s*\)/gi,m=>({t:"mode",pin:+m[1],mode:m[2].toUpperCase()}));
+ add(/digitalWrite\s*\(\s*(\d+)\s*,\s*(HIGH|LOW|true|false|1|0)\s*\)/gi,m=>({t:"write",pin:+m[1],v:/HIGH|true|1/i.test(m[2])}));
+ add(/analogWrite\s*\(\s*(\d+)\s*,\s*(\d+)\s*\)/gi,m=>({t:"pwm",pin:+m[1],v:+m[2]}));
+ add(/tone\s*\(\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*(\d+))?\s*\)/gi,m=>({t:"tone",pin:+m[1],hz:+m[2],ms:+(m[3]||400)}));
+ add(/TimerFreeTone\s*\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)/gi,m=>({t:"tone",pin:+m[1],hz:+m[2],ms:+m[3]}));
+ add(/noTone\s*\(\s*(\d+)\s*\)/gi,m=>({t:"notone",pin:+m[1]}));
+ add(/motorDual\.motorDual\s*\(([^)]*)\)/g,m=>({t:"dual",args:m[1].split(",").map(x=>x.trim())}));
+ add(/motor_(\d+)\.run\s*\(\s*(-?\d+)\s*\)/g,m=>({t:"run",pin:+m[1],v:+m[2]}));
+ add(/move\s*\(\s*([1-4])\s*,\s*(\d+)\s*\)/g,m=>({t:"move",dir:+m[1],speed:+m[2]}));
+ add(/u8g\.drawStr\s*\(\s*[^,]+,\s*[^,]+,\s*"([^"]*)"\s*\)/g,m=>({t:"draw",v:m[1]}));
+ add(/u8g\.print\s*\(\s*"([^"]*)"\s*\)/g,m=>({t:"draw",v:m[1]}));
+ add(/delay\s*\(\s*(\d+)\s*\)/g,m=>({t:"delay",ms:Math.min(+m[1],3000)}));
+ add(/digitalRead\s*\(\s*(\d+)\s*\)/g,m=>({t:"read",pin:+m[1]}));
+ add(/analogRead\s*\(\s*(\d+)\s*\)/g,m=>({t:"aread",pin:+m[1]}));
+ // Condiciones comunes if (digitalRead(pin) == HIGH/LOW) y acciones contenidas.
+ let cond=/if\s*\(\s*digitalRead\s*\(\s*(\d+)\s*\)\s*==\s*(HIGH|LOW)\s*\)\s*\{([\s\S]*?)\}(?:\s*else\s*\{([\s\S]*?)\})?/gi,m;
+ while((m=cond.exec(src))){const parseBody=b=>{let a=[];for(let z of b.matchAll(/digitalWrite\s*\(\s*(\d+)\s*,\s*(HIGH|LOW)\s*\)/gi))a.push({pin:+z[1],v:z[2]==="HIGH"});for(let z of b.matchAll(/motorDual\.motorDual\s*\(([^)]*)\)/g))a.push({dual:z[1].split(",").map(x=>x.trim())});return a};out.push({t:"condition",pin:+m[1],eq:m[2],yes:parseBody(m[3]),no:parseBody(m[4]||""),at:m.index})}
+ return out.filter(x=>x.t!=="read"&&x.t!=="aread"&&x.t!=="delay").sort((a,b)=>a.at-b.at);
+}
+function execute(e){
+ if(e.t==="mode"){let p=mapPin(e.pin);if(p){states[p].mode=e.mode;$("state"+p).textContent=e.mode;log(`pinMode(${e.pin}, ${e.mode}) → puerto ${p}`)}}
+ if(e.t==="write"){let p=mapPin(e.pin);if(p){states[p].led=e.v;$("dot"+p).classList.toggle("on",e.v);$("state"+p).textContent="Salida "+(e.v?"HIGH":"LOW");log(`digitalWrite(${e.pin}, ${e.v?"HIGH":"LOW"}) → ${p}`)}}
+ if(e.t==="pwm"){let p=mapPin(e.pin);if(p){states[p].value=e.v;$("state"+p).textContent="PWM "+e.v;log(`analogWrite(${e.pin}, ${e.v}) → ${p}`)}}
+ if(e.t==="tone")beep(e.hz,e.ms);
+ if(e.t==="notone"){updateMetric("buzz","Apagado");$("sound").textContent="♫ Buzzer interno D13 · apagado"}
+ if(e.t==="draw")oledPrint(e.v);
+ if(e.t==="dual"){let a=e.args.map(Number);let dir=a[0]||0,spd=Math.max(0,Math.min(255,Number(a[a.length-1])||0));let l=dir===1?spd:dir===2?-spd:dir===3?-spd:dir===4?spd:0,r=dir===1?spd:dir===2?-spd:dir===3?spd:dir===4?-spd:0;motor(l,r);log("DCMotorRastiDual.motorDual("+e.args.join(", ")+") → G/H")}
+ if(e.t==="run"){let v=e.v;motor(e.pin===9?v:0,e.pin===10?v:0);log(`Motor.run(${v})`)}
+ if(e.t==="move"){let d=e.dir,s=e.speed;motor(d===1?s:d===2?-s:d===3?-s:s,d===1?s:d===2?-s:d===3?s:-s)}
+ if(e.t==="condition"){let high=!!pinRead(e.pin),arr=(high===(e.eq==="HIGH"))?e.yes:e.no;log(`digitalRead(${e.pin}) = ${high?"HIGH":"LOW"} → ${arr.length} acción(es)`);arr.forEach(a=>{if(a.pin!==undefined){let p=mapPin(a.pin);if(p){$("dot"+p).classList.toggle("on",a.v);$("state"+p).textContent="Salida "+(a.v?"HIGH":"LOW")}}if(a.dual){let z=a.dual.map(Number),s=Number(z[z.length-1])||0;motor(z[0]===1?s:0,z[0]===1?s:0)}})}
+}
+function runLoop(){
+ if(!running||paused)return;
+ cycle++;updateMetric("cycle",cycle);
+ // evaluar las condiciones del loop en cada ciclo; eventos no condicionales se reproducen una vez al iniciar.
+ loopEvents.filter(e=>e.t==="condition").forEach(execute);
+}
+function start(){
+ stop();$("log").textContent="";cycle=0;events=parse();loopEvents=events.filter(e=>e.t==="condition");
+ log(`Análisis: ${events.length} instrucciones compatibles.`,"ok");
+ events.filter(e=>e.t!=="condition").forEach(execute);
+ running=true;paused=false;interval=setInterval(runLoop,250);$("pause").textContent="Ⅱ Pausar";
+ if(!events.length)log("No encontré instrucciones compatibles. Revisá el subconjunto soportado.","warn");
+}
+function stop(){if(interval)clearInterval(interval);interval=null;running=false;paused=false}
+$("run").onclick=start;
+$("pause").onclick=()=>{if(!running)return;paused=!paused;$("pause").textContent=paused?"▶ Continuar":"Ⅱ Pausar";log(paused?"Simulación pausada":"Simulación reanudada")};
+$("step").onclick=()=>{if(!running){events=parse();loopEvents=events.filter(e=>e.t==="condition");pc=0;running=true;paused=true;log("Modo paso a paso")}let e=loopEvents[pc++%Math.max(1,loopEvents.length)];if(e)execute(e);else log("No hay condiciones pendientes","warn")};
+$("reset").onclick=()=>{stop();cycle=0;pos={x:50,y:62,a:0};$("robot").style.left="50%";$("robot").style.top="62%";$("robot").style.transform="translate(-50%,-50%)";motor(0,0);updateMetric("cycle","—");updateMetric("buzz","Apagado");$("sound").textContent="♫ Buzzer interno D13 · apagado";$("oled").textContent="Rasti OKi 2\nOLED SH1106 128x64\nEsperando sketch…";Object.keys(states).forEach(k=>{states[k].pressed=false;states[k].led=false;setInput(k,false);$("dot"+k).classList.remove("on")});$("log").textContent="Simulación reiniciada."};
+["distance","light","temp"].forEach(id=>$(id).oninput=()=>{$(id==="distance"?"distval":id==="light"?"lightval":"tempval").textContent=$(id).value+(id==="distance"?" cm":id==="temp"?" °C":"")});
+document.addEventListener("keydown",e=>{if(e.repeat)return;let k=e.key.toUpperCase(),port=k===" "||k==="F"?"F":k;if(states[port]){e.preventDefault();setInput(port,true)}});
+document.addEventListener("keyup",e=>{let k=e.key.toUpperCase(),port=k===" "||k==="F"?"F":k;if(states[port]){e.preventDefault();setInput(port,false)}});
+renderPorts();
+</script></body></html>
