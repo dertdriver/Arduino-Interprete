@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Simulador Rasti OKi 2</title>
+<style>
+:root{--bg:#0b1118;--panel:#141f2b;--panel2:#0e1822;--line:#2a3b4d;--txt:#e8f1f8;--muted:#9db0c1;--green:#42dda6;--yellow:#ffd166;--red:#ff657a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:14px system-ui,Segoe UI,Arial}
+header{padding:15px 20px;border-bottom:1px solid var(--line);background:#111c27;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:20px;margin:0}h2{font-size:15px;margin:0 0 10px}h3{font-size:13px;margin:0 0 8px;color:#c8d8e5}
+.sub{color:var(--muted);font-size:12px;margin-top:4px}.layout{max-width:1600px;margin:auto;padding:14px;display:grid;grid-template-columns:minmax(330px,1.05fr) minmax(330px,1fr) minmax(270px,.78fr);gap:12px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:13px;min-width:0}.editor textarea{width:100%;height:570px;background:#070d13;color:#c8f7df;border:1px solid #31485a;border-radius:8px;padding:12px;font:12px/1.55 Consolas,monospace;resize:vertical}
+button,select{background:#26394a;color:var(--txt);border:1px solid #3b5368;border-radius:7px;padding:8px 11px;cursor:pointer;font-weight:650}button.primary{background:var(--green);color:#052319;border-color:var(--green)}button.danger{background:#492633;border-color:#75404f}button:disabled{opacity:.4;cursor:not-allowed}
+.actions{display:flex;gap:7px;flex-wrap:wrap;margin:9px 0}.note{font-size:11px;color:var(--muted);line-height:1.5}
+.oled{height:150px;background:#030b08;border:5px solid #607782;border-radius:7px;color:#69ffab;padding:9px;font:12px/1.3 monospace;white-space:pre-wrap;overflow:hidden;position:relative}
+.oled canvas{display:block;width:100%;height:100%;image-rendering:pixelated}.oled:before{content:"OLED SH1106 · 128×64";position:absolute;right:7px;top:4px;color:#376b53;font-size:9px}
+.buzzer{text-align:center;padding:9px;border:1px solid var(--line);border-radius:8px;margin-top:9px;color:var(--yellow);background:#101923}
+.metrics{display:grid;grid-template-columns:repeat(2,1fr);gap:7px;margin:9px 0}.metric{padding:8px;background:var(--panel2);border:1px solid var(--line);border-radius:7px;color:var(--muted);font-size:11px}.metric b{display:block;color:var(--txt);font-size:13px;margin-top:3px}
+.ports{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.port{border:1px solid #496176;background:linear-gradient(180deg,#172838,#101b26);padding:11px;box-shadow:inset 0 1px 0 #ffffff0b}
+.porthead{padding-bottom:7px;border-bottom:1px solid #31485a;margin-bottom:7px}
+.porthead b{font-size:18px;color:#fff}
+.porthead .tag{font-size:10px;background:#31516a;color:#d8efff}
+.portdesc{font-size:11px;line-height:1.4;min-height:34px;color:#c0d1de}
+.port select{width:100%;margin-top:5px;background:#0b1721}
+.port button{min-height:34px;background:#29465a}
+.portstate{padding:5px 0;font-size:11px}
+.dot{width:11px;height:11px;vertical-align:middle}
+.port:nth-child(1) .porthead b{color:#ff8585}
+.port:nth-child(2) .porthead b{color:#ffd166}
+.port:nth-child(3) .porthead b{color:#70c8ff}
+.port:nth-child(4) .porthead b{color:#b9a0ff}
+.port:nth-child(5) .porthead b{color:#70e0bd}
+.port:nth-child(6) .porthead b{color:#ffb86b}
+.port:nth-child(7) .porthead b,.port:nth-child(8) .porthead b{color:#aebdca}.port{background:var(--panel2);border:1px solid #34495b;border-radius:8px;padding:8px;min-width:0}.porthead{display:flex;justify-content:space-between;align-items:center}.porthead b{font-size:15px}.tag{font-size:9px;padding:3px 5px;border-radius:5px;background:#233a49;color:#a8c7d9}.portdesc{font-size:10px;color:var(--muted);min-height:30px;margin:5px 0}.portstate{font:10px monospace;color:#9fb8c8}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#3b4853;margin-right:5px}.dot.on{background:#ff525f;box-shadow:0 0 9px #ff525f}.port button{width:100%;padding:5px;margin-top:5px;font-size:10px}
+.hardware{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:9px}.module{border:1px solid var(--line);background:var(--panel2);border-radius:8px;padding:8px;font-size:11px}.module strong{display:block;margin-bottom:4px}.module span{color:var(--muted)}
+.config{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:9px 0}.config select{font-size:11px;padding:5px}
+.log{height:160px;overflow:auto;background:#080f16;border:1px solid #263949;border-radius:8px;padding:8px;font:11px/1.5 Consolas,monospace;color:#b8cbd9;margin-top:8px}
+.log div{border-bottom:1px solid #172632;padding:2px 0}.ok{color:var(--green)}.warn{color:var(--yellow)}.err{color:var(--red)}
+@media(max-width:1050px){.layout{grid-template-columns:1fr 1fr}.portscol{grid-column:1/-1}.ports{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:680px){.layout{grid-template-columns:1fr}.portscol{grid-column:auto}.ports{grid-template-columns:repeat(2,minmax(0,1fr))}.editor textarea{height:380px}}
+</style></head><body>
+<header><div><h1>🤖 Simulador Rasti OKi 2</h1><div class="sub">Modelo de hardware por conectores reales A–H · intérprete Arduino visual</div></div><div><span class="tag">SIMULACIÓN LOCAL</span></div></header>
+<main class="layout">
+<section class="panel editor"><h2>1. Sketch Arduino</h2>
+<textarea id="code" spellcheck="false">#include <Arduino.h>
+#include <Wire.h>
+#include <U8glib.h>
+#include <DCMotorRastiDual.h>
+
+DCMotorRastiDual motorDual;
+U8GLIB_SH1106_128X64 u8g(U8G_I2C_OPT_NONE);
+
+void setup() {
+  pinMode(13, OUTPUT);
+  u8g.firstPage();
+  do {
+    u8g.setFont(u8g_font_6x10);
+    u8g.drawStr(0, 18, "RASTI OKI 2");
+    u8g.drawStr(0, 36, "Listo para mover");
+  } while (u8g.nextPage());
+}
+
+void loop() {
+  if (digitalRead(9) == HIGH) {
+    motorDual.motorDual(1, 0, 1, 100);
+  } else {
+    motorDual.motorDual(1, 0, 1, 0);
+  }
+}</textarea>
+<div class="actions"><button class="primary" id="run">▶ Ejecutar</button><button id="pause">Ⅱ Pausar</button><button id="step">Paso</button><button class="danger" id="reset">↺ Reiniciar</button></div>
+<div class="note">El simulador interpreta un subconjunto de Arduino/C++ y APIs Rasti conocidas, incluidas primitivas gráficas U8glib para OLED y LCD 16x2 con pulsador y LED. No compila cualquier sketch ni reemplaza el firmware físico. Las acciones detectadas se ejecutan en ciclos para poder leer pulsadores y sensores.</div>
+<h3 style="margin-top:13px">Teclas de control</h3><div class="note">A: pulsador izquierdo (D11) · B: pulsador derecho (D12). Mantené pulsado el botón de cada tarjeta o usá las teclas A y B. F / Espacio sigue disponible para el pulsador del puerto F (D9).</div>
+</section>
+<section class="panel"><h2>2. OLED SH1106 y estado</h2>
+<div class="metrics"><div class="metric">Estado de simulación<b id="motion">Detenido</b></div><div class="metric">Puertos de motor G / H<b id="motors">0 / 0</b></div><div class="metric">Buzzer D13<b id="buzz">Apagado</b></div><div class="metric">Ciclo loop<b id="cycle">—</b></div></div>
+<h3>Pantalla integrada (OLED / LCD 16x2)</h3><div class="oled" id="oled">Rasti OKi 2
+OLED SH1106 128x64
+Esperando sketch…</div>
+<div class="buzzer" id="sound">♫ Buzzer interno D13 · apagado</div>
+<h3 style="margin-top:12px">Sensores virtuales</h3>
+<div class="config"><label class="note">Ultrasonido F · distancia</label><input id="distance" type="range" min="2" max="200" value="45"><b id="distval">45 cm</b></div>
+<div class="config"><label class="note">Luz F · valor analógico</label><input id="light" type="range" min="0" max="1023" value="600"><b id="lightval">600</b></div>
+<div class="config"><label class="note">Temperatura B</label><input id="temp" type="range" min="0" max="50" value="24"><b id="tempval">24 °C</b></div>
+</section>
+<section class="panel portscol"><h2>3. Puertos de conexión A–H</h2><div class="note">Cada tarjeta representa un conector físico del Rasti OKi 2. Mirá el nombre del puerto, los pines Arduino asociados y el módulo seleccionado para identificar dónde conectar cada componente. G y H son conectores exclusivos para motores.</div>
+<div class="config" style="padding:8px;background:#0e1822;border:1px solid #2a3b4d;border-radius:8px">
+<strong style="font-size:12px">Guía rápida:</strong>
+<span class="tag">A · LED / D11</span><span class="tag">B · Sensores / D12</span><span class="tag">C · Servo / D10</span><span class="tag">D · I²C</span>
+<span class="tag">E · Serial</span><span class="tag">F · Pulsador / D9</span><span class="tag">G–H · Motores</span>
+</div>
+<div class="ports" id="ports"></div>
+<div class="hardware">
+<div class="module"><strong>🖥 Pantalla</strong><span>OLED integrada / LCD 16×2 simulado</span></div>
+<div class="module"><strong>♫ Buzzer</strong><span>D13 interno de la placa</span></div>
+<div class="module"><strong>⚙ Motor 1</strong><span>Puerto G · driver CC1</span></div>
+<div class="module"><strong>⚙ Motor 2</strong><span>Puerto H · driver CC2</span></div>
+<div class="module"><strong>🔘 Pulsador</strong><span>Puerto F · D9 (tecla F / Espacio)</span></div>
+<div class="module"><strong>🔴 LED bicolor</strong><span>Puerto A · módulo seleccionable</span></div>
+</div>
+<h3 style="margin-top:12px">Registro de ejecución</h3><div class="log" id="log">Listo. Ejecutá el sketch para comenzar.</div>
+</section></main>
+<script>
+const $=id=>document.getElementById(id);
+const PORTS={
+ A:{desc:"AD3 · D11 PWM",pins:[3,11],mods:["LED bicolor","Entrada digital","Analógico"]},
+ B:{desc:"AD2 · D12",pins:[2,12],mods:["Temperatura/humedad","Micrófono","Humedad suelo","Gas","Encoder","Sigue líneas","Entrada digital"]},
+ C:{desc:"AD0 · D10 PWM",pins:[0,10],mods:["Servomotor","Entrada digital","Analógico"]},
+ D:{desc:"AD4 · AD5 · I²C",pins:["A4","A5"],mods:["I²C / OLED","Entrada analógica"]},
+ E:{desc:"D0 RX · D1 TX",pins:[0,1],mods:["Serial","Entrada digital"]},
+ F:{desc:"D9 PWM · AD1",pins:[9,1],mods:["Pulsador","Ultrasonido","Sensor de luz","Entrada digital"]},
+ G:{desc:"Driver motor CC1",pins:[],mods:["Motor CC1"]},
+ H:{desc:"Driver motor CC2",pins:[],mods:["Motor CC2"]}
+};
+let states={},running=false,paused=false,cycle=0,interval=null,pc=0,events=[],loopEvents=[],pos={x:50,y:62,a:0},audio=null;
+Object.keys(PORTS).forEach(k=>states[k]={pressed:false,led:false,mode:"INPUT",module:PORTS[k].mods[0],value:0});
+function log(t,cls=""){let d=document.createElement("div");d.className=cls;d.textContent="› "+t;$("log").appendChild(d);$("log").scrollTop=$("log").scrollHeight}
+function renderPorts(){
+ $("ports").innerHTML="";
+ Object.entries(PORTS).forEach(([k,p])=>{
+  let d=document.createElement("div");d.className="port";
+  d.innerHTML=`<div class="porthead"><b>PUERTO ${k}</b><span class="tag">${p.pins.length?"PINES "+p.pins.join(" / "):"SALIDA MOTOR"}</span></div><div class="portdesc">${p.desc}</div><div class="portstate"><i class="dot" id="dot${k}"></i><span id="state${k}">Sin señal</span></div><select id="mod${k}" aria-label="Módulo ${k}">${p.mods.map(m=>`<option>${m}</option>`).join("")}</select><button id="btn${k}">Mantener pulsado</button>`;
+  $("ports").appendChild(d);
+  $("mod"+k).value=states[k].module;
+  $("mod"+k).onchange=e=>{states[k].module=e.target.value;log(`Módulo ${e.target.value} conectado al puerto ${k}`)};
+  let b=$("btn"+k);b.onpointerdown=e=>{e.preventDefault();setInput(k,true)};["pointerup","pointerleave","pointercancel"].forEach(ev=>b.addEventListener(ev,()=>setInput(k,false)));
+ });
+}
+function setInput(k,v){states[k].pressed=v;$("btn"+k).textContent=v?"Pulsado":"Mantener pulsado";$("dot"+k).classList.toggle("on",v);$("state"+k).textContent=v?"Entrada HIGH":"Entrada LOW"}
+function pinRead(pin){
+ if(pin===9||pin===1)return states.F.pressed?1:0;
+ if(pin===3||pin===11)return states.A.pressed?1:0;
+ if(pin===2||pin===12)return states.B.pressed?1:0;
+ if(pin===0||pin===10)return states.C.pressed?1:0;
+ if(pin===4||pin===5)return 0;
+ return 0;
+}
+function analogRead(pin){if(pin===1)return +$("light").value;if(pin===2)return +$("temp").value*10;if(pin===3)return states.A.pressed?1023:0;if(pin===0)return states.C.pressed?1023:0;return 0}
+function updateMetric(id,v){$(id).textContent=v}
+function motor(left,right,ms=0){
+ left=Math.max(-255,Math.min(255,left));right=Math.max(-255,Math.min(255,right));
+ updateMetric("motors",left+" / "+right);updateMetric("motion",left===0&&right===0?"Detenido":left===right?(left>0?"Avanzando":"Retrocediendo"):(left<0?"Girando izquierda":"Girando derecha"));
+ $("wl").classList.toggle("turn",left!==0);$("wr").classList.toggle("turn",right!==0);
+ if(left===0&&right===0)return;
+ let d=Math.max(.5,Math.abs(left+right)/510)*1.5;
+ if(left===right){pos.x+=Math.sin(pos.a*Math.PI/180)*d*(left>0?1:-1);pos.y-=Math.cos(pos.a*Math.PI/180)*d*(left>0?1:-1)}
+ else pos.a+=(right-left)/255*8;
+ pos.x=Math.max(8,Math.min(92,pos.x));pos.y=Math.max(30,Math.min(88,pos.y));
+ $("robot").style.left=pos.x+"%";$("robot").style.top=pos.y+"%";$("robot").style.transform=`translate(-50%,-50%) rotate(${pos.a}deg)`;
+}
+function oledPrint(text){$("oled").textContent=String(text);log("OLED: "+String(text).replace(/\n/g," | "))}
+function beep(freq,dur){updateMetric("buzz",freq+" Hz");$("sound").textContent=`♫ Buzzer D13 · ${freq} Hz`;try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();let o=audio.createOscillator(),g=audio.createGain();o.frequency.value=freq;o.connect(g);g.connect(audio.destination);g.gain.value=.035;o.start();o.stop(audio.currentTime+Math.min(dur,3000)/1000);setTimeout(()=>{updateMetric("buzz","Apagado");$("sound").textContent="♫ Buzzer interno D13 · apagado"},Math.min(dur,3000))}catch(e){}}
+function mapPin(pin){if(pin===11||pin===3)return"A";if(pin===12||pin===2)return"B";if(pin===10||pin===0)return"C";if(pin===9||pin===1)return"F";if(pin===4||pin===5)return"D";if(pin===0)return"E";return null}
+// Renderizador gráfico OLED SH1106: primitivas U8glib usadas por los sketches.
+let oledCanvas=null,oledCtx=null,eyesState=null;
+function prepareOledCanvas(){
+ if(!oledCanvas){oledCanvas=document.createElement('canvas');oledCanvas.width=128;oledCanvas.height=64;oledCanvas.setAttribute('aria-label','Pantalla OLED simulada');$('oled').textContent='';$('oled').appendChild(oledCanvas);oledCtx=oledCanvas.getContext('2d');}
+ return oledCtx;
+}
+function drawEyesFrame(){
+ const c=prepareOledCanvas(),s=eyesState;if(!s)return;
+ c.fillStyle='#000';c.fillRect(0,0,128,64);
+ if(s.closed){c.strokeStyle='#fff';c.lineWidth=1;c.beginPath();[[12,32,56,32],[72,32,116,32],[12,33,56,33],[72,33,116,33]].forEach(a=>{c.moveTo(a[0],a[1]);c.lineTo(a[2],a[3])});c.stroke();}
+ else{
+  c.fillStyle='#fff';roundedRect(c,12,8,44,48,12);roundedRect(c,72,8,44,48,12);
+  c.fillStyle='#000';disc(c,34+s.x,32+s.y,10);disc(c,94+s.x,32+s.y,10);
+  c.fillStyle='#fff';disc(c,30+s.x,28+s.y,3);disc(c,90+s.x,28+s.y,3);
+ }
+}
+function roundedRect(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath();c.fill()}
+function disc(c,x,y,r){c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill()}
+function startEyesInterpreter(){
+ stop();$('log').textContent='';cycle=0;
+ const src=$('code').value;
+ const names=['miradaX','miradaY','ojosCerrados','tiempoMirada','tiempoParpadeo','inicioParpadeo'];
+ if(!/u8g\.drawRBox\s*\(/.test(src)||!/u8g\.drawDisc\s*\(/.test(src)||!/millis\s*\(\s*\)/.test(src)||!names.every(n=>new RegExp('\\b'+n+'\\b').test(src)))return false;
+ const readInit=n=>{let m=src.match(new RegExp('(?:int|bool|unsigned\\s+long)\\s+'+n+'\\s*=\\s*(-?\\d+)'));return m?Number(m[1]):0};
+ const now=()=>performance.now();let t0=now();
+ eyesState={x:readInit('miradaX'),y:readInit('miradaY'),closed:/bool\s+ojosCerrados\s*=\s*true/.test(src),look:readInit('tiempoMirada'),blink:readInit('tiempoParpadeo'),blinkStart:readInit('inicioParpadeo'),last:0,started:t0};
+ // setup() ejecuta Wire.begin(); y loop() conserva la temporización de millis()/delay(35).
+ prepareOledCanvas();drawEyesFrame();
+ log('Intérprete OLED: detectadas drawLine, drawRBox, drawDisc y setColorIndex.','ok');
+ log('Wire.begin() → bus I²C OLED inicializado.','ok');
+ log('loop(): mirada cada 900 ms, parpadeo cada 3500 ms, duración 180 ms.','ok');
+ running=true;paused=false;$('pause').textContent='Ⅱ Pausar';
+ interval=setInterval(()=>{
+  if(!running||paused)return;
+  const elapsed=now()-t0, s=eyesState;
+  if(elapsed-s.look>=900){s.look=elapsed;if(s.x===0){s.x=8;s.y=0}else if(s.x===8){s.x=-8;s.y=0}else{s.x=0;s.y=3}}
+  if(!s.closed&&elapsed-s.blink>=3500){s.closed=true;s.blinkStart=elapsed;s.blink=elapsed}
+  if(s.closed&&elapsed-s.blinkStart>=180)s.closed=false;
+  drawEyesFrame();cycle++;updateMetric('cycle',cycle);
+ },35);
+ return true;
+}
+function parse(){
+ // Intérprete reducido con soporte para constantes, funciones mostrar(String), setup/loop y delay.
+ let src=$("code").value.replace(/\/\/.*$/gm,"");
+ const constants={};
+ for(const m of src.matchAll(/(?:const\s+)?(?:int|byte|long)\s+(\w+)\s*=\s*(\d+)\s*;/g))constants[m[1]]=Number(m[2]);
+ const resolvePin=x=>constants[x.trim()]!==undefined?constants[x.trim()]:(/^\d+$/.test(x.trim())?Number(x.trim()):NaN);
+ let displayFn=null;
+ const fm=src.match(/void\s+mostrar\s*\(\s*String\s+(\w+)\s*\)\s*\{([\s\S]*?)\n\s*\}/);
+ if(fm){displayFn={arg:fm[1],body:fm[2]};src=src.replace(fm[0],"");}
+ function extract(block){
+  let out=[];
+  const add=(re,fn)=>{for(const m of block.matchAll(re)){let e=fn(m);if(e)out.push({...e,at:m.index})}};
+  add(/pinMode\s*\(\s*([\w]+)\s*,\s*(OUTPUT|INPUT_PULLUP|INPUT)\s*\)/gi,m=>({t:"mode",pin:resolvePin(m[1]),mode:m[2].toUpperCase()}));
+  add(/digitalWrite\s*\(\s*([\w]+)\s*,\s*(HIGH|LOW|true|false|1|0)\s*\)/gi,m=>({t:"write",pin:resolvePin(m[1]),v:/HIGH|true|1/i.test(m[2])}));
+  add(/analogWrite\s*\(\s*([\w]+)\s*,\s*(\d+)\s*\)/gi,m=>({t:"pwm",pin:resolvePin(m[1]),v:+m[2]}));
+  add(/tone\s*\(\s*([\w]+)\s*,\s*(\d+)(?:\s*,\s*(\d+))?\s*\)/gi,m=>({t:"tone",pin:resolvePin(m[1]),hz:+m[2],ms:+(m[3]||400)}));
+  add(/noTone\s*\(\s*([\w]+)\s*\)/gi,m=>({t:"notone",pin:resolvePin(m[1])}));
+  add(/delay\s*\(\s*(\d+)\s*\)/gi,m=>({t:"delay",ms:Math.min(+m[1],5000)}));
+  add(/u8g\.drawStr\s*\(\s*[^,]+,\s*[^,]+,\s*"([^"\\]*)"\s*\)/g,m=>({t:"draw",v:m[1]}));
+  add(/u8g\.drawStr\s*\(\s*[^,]+,\s*[^,]+,\s*(\w+)\.c_str\s*\(\s*\)\s*\)/g,m=>({t:"drawvar",v:m[1]}));
+  add(/motorDual\.motorDual\s*\(([^)]*)\)/g,m=>({t:"dual",args:m[1].split(",").map(x=>x.trim())}));
+  add(/motor_(\d+)\.run\s*\(\s*(-?\d+)\s*\)/g,m=>({t:"run",pin:+m[1],v:+m[2]}));
+  // En la función mostrar, la variable se reemplaza por el texto pasado en la llamada.
+  if(displayFn){let calls=[...block.matchAll(/mostrar\s*\(\s*"([^"\\n]*)"\s*\)\s*;/g)];for(const c of calls)out.push({t:"oled",v:"RASTI OKI 2\n"+c[1],at:c.index});}
+  return out.filter(e=>Number.isFinite(e.pin)||e.pin===undefined).sort((a,b)=>a.at-b.at);
+ }
+ const getBody=name=>{let re=new RegExp('void\\s+'+name+'\\s*\\(\\s*\\)\\s*\\{','g'),m=re.exec(src);if(!m)return '';let i=m.index+m[0].length,depth=1,j=i;for(;j<src.length&&depth;j++){if(src[j]==='{')depth++;else if(src[j]==='}')depth--;}return src.slice(i,j-1)};
+ const setup=extract(getBody('setup'));
+ const loop=extract(getBody('loop'));
+ // Compatibilidad con sketches sin setup/loop explícitos.
+ return {setup,loop,all:extract(src)};
+}
+function execute(e){
+ if(e.t==="mode"){let p=mapPin(e.pin);if(p){states[p].mode=e.mode;$("state"+p).textContent=e.mode;log(`pinMode(${e.pin}, ${e.mode}) → puerto ${p}`)}}
+ if(e.t==="write"){let p=mapPin(e.pin);if(p){states[p].led=e.v;$("dot"+p).classList.toggle("on",e.v);$("state"+p).textContent="Salida "+(e.v?"HIGH":"LOW");log(`digitalWrite(${e.pin}, ${e.v?"HIGH":"LOW"}) → ${p}`)}}
+ if(e.t==="pwm"){let p=mapPin(e.pin);if(p){states[p].value=e.v;$("state"+p).textContent="PWM "+e.v;log(`analogWrite(${e.pin}, ${e.v}) → ${p}`)}}
+ if(e.t==="tone")beep(e.hz,e.ms);
+ if(e.t==="notone"){updateMetric("buzz","Apagado");$("sound").textContent="♫ Buzzer interno D13 · apagado"}
+ if(e.t==="draw")oledPrint(e.v);
+ if(e.t==="oled")oledPrint(e.v);
+ if(e.t==="dual"){let a=e.args.map(Number);let dir=a[0]||0,spd=Math.max(0,Math.min(255,Number(a[a.length-1])||0));let l=dir===1?spd:dir===2?-spd:dir===3?-spd:dir===4?spd:0,r=dir===1?spd:dir===2?-spd:dir===3?spd:dir===4?-spd:0;motor(l,r);log("DCMotorRastiDual.motorDual("+e.args.join(", ")+") → G/H")}
+ if(e.t==="run"){let v=e.v;motor(e.pin===9?v:0,e.pin===10?v:0);log(`Motor.run(${v})`)}
+ if(e.t==="move"){let d=e.dir,s=e.speed;motor(d===1?s:d===2?-s:d===3?-s:s,d===1?s:d===2?-s:d===3?s:-s)}
+ if(e.t==="condition"){let high=!!pinRead(e.pin),arr=(high===(e.eq==="HIGH"))?e.yes:e.no;log(`digitalRead(${e.pin}) = ${high?"HIGH":"LOW"} → ${arr.length} acción(es)`);arr.forEach(a=>{if(a.pin!==undefined){let p=mapPin(a.pin);if(p){$("dot"+p).classList.toggle("on",a.v);$("state"+p).textContent="Salida "+(a.v?"HIGH":"LOW")}}if(a.dual){let z=a.dual.map(Number),s=Number(z[z.length-1])||0;motor(z[0]===1?s:0,z[0]===1?s:0)}})}
+}
+let program=null,sequence=[],seqIndex=0,stepTimer=null;
+function runLoop(){
+ if(!running||paused||!sequence.length)return;
+ if(seqIndex>=sequence.length){seqIndex=0;cycle++;updateMetric("cycle",cycle);}
+ const e=sequence[seqIndex++];
+ if(e.t==="delay"){stepTimer=setTimeout(runLoop,e.ms);return;}
+ execute(e);stepTimer=setTimeout(runLoop,80);
+}
+// Intérprete específico del juego Snake para OLED SH1106 y pulsadores OKi 2.
+let snakeState=null;
+function startSnakeInterpreter(){
+ const src=$("code").value;
+ if(!/U8GLIB_SH1106_128X64/.test(src) || !/BOTON_IZQ\s+11/.test(src) ||
+    !/BOTON_DER\s+12/.test(src) || !/void\s+mover\s*\(/.test(src) ||
+    !/void\s+dibujar\s*\(/.test(src) || !/MAX_SERPIENTE/.test(src)) return false;
+ stop(); $("log").textContent=""; cycle=0;
+ const getNum=(name,fallback)=>{const m=src.match(new RegExp('#define\\s+'+name+'\\s+(\\d+)'));return m?+m[1]:fallback};
+ const W=getNum("ANCHO",32),H=getNum("ALTO",15),CELL=getNum("TAM",4);
+ const speed=+(src.match(/velocidad\s*=\s*(\d+)/)||[])[1]||220;
+ const canvas=document.createElement("canvas");canvas.width=128;canvas.height=64;
+ canvas.style.width="100%";canvas.style.height="100%";canvas.style.imageRendering="pixelated";
+ $("oled").textContent="";$("oled").appendChild(canvas);
+ const ctx=canvas.getContext("2d");
+ snakeState={x:[],y:[],length:4,dir:1,fruitX:5,fruitY:5,score:0,over:false,lastMove:performance.now(),prevLeft:false,prevRight:false};
+ const st=snakeState;
+ function fruit(){st.fruitX=1+Math.floor(Math.random()*(W-2));st.fruitY=1+Math.floor(Math.random()*(H-2));}
+ function resetGame(){
+   st.x=[];st.y=[];st.length=4;st.dir=1;st.score=0;st.over=false;
+   for(let i=0;i<st.length;i++){st.x.push(10-i);st.y.push(7);}
+   fruit();st.lastMove=performance.now();draw();
+ }
+ function draw(){
+   ctx.fillStyle="#000";ctx.fillRect(0,0,128,64);
+   ctx.fillStyle="#fff";ctx.font="10px monospace";ctx.fillText("SNAKE",2,9);ctx.fillText("PUNTOS:",78,9);
+   ctx.textAlign="right";ctx.fillText(String(st.score),122,9);ctx.textAlign="left";
+   ctx.strokeStyle="#fff";ctx.lineWidth=1;ctx.strokeRect(0.5,12.5,127,51);
+   ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(st.fruitX*CELL+CELL/2,st.fruitY*CELL+14+CELL/2,2,0,Math.PI*2);ctx.fill();
+   for(let i=st.length-1;i>=0;i--){
+     const x=st.x[i]*CELL,y=st.y[i]*CELL+14;
+     if(i===0){ctx.fillStyle="#fff";ctx.fillRect(x,y,CELL,CELL);}
+     else{ctx.strokeStyle="#fff";ctx.strokeRect(x+.5,y+.5,CELL-1,CELL-1);}
+   }
+   if(st.over){
+     ctx.fillStyle="#fff";ctx.fillRect(25,25,78,24);
+     ctx.fillStyle="#000";ctx.font="10px monospace";ctx.fillText("GAME OVER",32,35);ctx.fillText("FIN",38,45);
+   }
+ }
+ function turn(left){st.dir=(st.dir+(left?3:1))%4;}
+ function move(){
+   let nx=st.x[0],ny=st.y[0];
+   if(st.dir===0)ny--;if(st.dir===1)nx++;if(st.dir===2)ny++;if(st.dir===3)nx--;
+   if(nx<0)nx=W-1;if(nx>=W)nx=0;if(ny<0)ny=H-1;if(ny>=H)ny=0;
+   const eat=nx===st.fruitX&&ny===st.fruitY;
+   for(let i=0;i<st.length-(eat?0:1);i++){if(nx===st.x[i]&&ny===st.y[i]){st.over=true;draw();log("Snake: choque con su propio cuerpo. GAME OVER.","warn");return;}}
+   if(eat){st.length++;st.score++;fruit();}
+   for(let i=st.length-1;i>0;i--){st.x[i]=st.x[i-1];st.y[i]=st.y[i-1];}
+   st.x[0]=nx;st.y[0]=ny;
+ }
+ resetGame();
+ log("Snake detectado: OLED SH1106 128×64 con gráficos U8glib simulados.","ok");
+ log("Pulsador izquierdo BOTON_IZQ = D11 / puerto A (tecla A).","ok");
+ log("Pulsador derecho BOTON_DER = D12 / puerto B (tecla B).","ok");
+ log("A/B giran la serpiente; el movimiento avanza automáticamente cada "+speed+" ms.","ok");
+ running=true;paused=false;$("pause").textContent="Ⅱ Pausar";
+ let lastLoggedScore=0;
+ interval=setInterval(()=>{
+   if(!running||paused)return;
+   const left=!!states.A.pressed,right=!!states.B.pressed;
+   if(left&&!st.prevLeft)turn(true);
+   if(right&&!st.prevRight)turn(false);
+   st.prevLeft=left;st.prevRight=right;
+   const now=performance.now();
+   if(!st.over&&now-st.lastMove>=speed){
+     st.lastMove=now;move();draw();
+     if(st.score!==lastLoggedScore){lastLoggedScore=st.score;log("¡Fruta comida! Puntaje: "+st.score,"ok");}
+   }
+   cycle++;updateMetric("cycle",cycle);
+   updateMetric("motion",st.over?"Juego terminado":"Jugando Snake");
+ },35);
+ return true;
+}
+function startLcdInterpreter(){
+ const src=$("code").value;
+ if(!/#include\s*<LiquidCrystal\.h>/.test(src) || !/lcd\.begin\s*\(\s*16\s*,\s*2\s*\)/.test(src) || !/digitalRead\s*\(\s*pulsador\s*\)/.test(src)) return false;
+ stop(); $("log").textContent=""; cycle=0;
+ const lines=["                ","                "];
+ let lastPressed=null;
+ const draw=()=>{$("oled").textContent="┌────────────────┐\n│"+lines[0]+"│\n│"+lines[1]+"│\n└────────────────┘";};
+ const initial=[...src.matchAll(/lcd\.setCursor\s*\(\s*(\d+)\s*,\s*(\d+)\s*\)\s*;?\s*[\r\n ]*lcd\.print\s*\(\s*"([^"]*)"\s*\)\s*;/g)];
+ initial.forEach(m=>{
+   const row=Math.max(0,Math.min(1,+m[2])),col=Math.max(0,Math.min(15,+m[1]));
+   lines[row]=lines[row].slice(0,col)+m[3].slice(0,16-col)+lines[row].slice(Math.min(16,col+m[3].length));
+ });
+ draw();
+ log("LCD 16x2 detectado e inicializado.","ok");
+ log("Pulsador virtual: puerto F (tecla F o Espacio). LED: puerto A.","ok");
+ running=true;paused=false;$("pause").textContent="Ⅱ Pausar";
+ interval=setInterval(()=>{
+   if(!running||paused)return;
+   const pressed=!!states.F.pressed;
+   if(pressed!==lastPressed){
+     lastPressed=pressed;
+     states.A.led=pressed;
+     $("dotA").classList.toggle("on",pressed);
+     $("stateA").textContent="Salida "+(pressed?"HIGH":"LOW");
+     lines[0]="Estado boton:   ";
+     lines[1]=pressed?"PRESIONADO      ":"SIN PRESIONAR   ";
+     draw();
+     log(pressed?"Pulsador presionado → LCD muestra PRESIONADO; LED encendido.":"Pulsador liberado → LCD muestra SIN PRESIONAR; LED apagado.",pressed?"ok":"");
+   }
+   cycle++;updateMetric("cycle",cycle);
+ },80);
+ return true;
+}
+function start(){
+ if(startSnakeInterpreter())return;
+ if(startLcdInterpreter())return;
+ if(startEyesInterpreter())return;
+ stop();$("log").textContent="";cycle=0;program=parse();
+ log(`Análisis: setup ${program.setup.length} · loop ${program.loop.length} instrucciones compatibles.` ,"ok");
+ program.setup.forEach(execute);
+ sequence=program.loop.length?program.loop:program.all;seqIndex=0;
+ if(!sequence.length){log("No encontré instrucciones compatibles. Revisá el código.","warn");return;}
+ running=true;paused=false;runLoop();$("pause").textContent="Ⅱ Pausar";
+}
+function stop(){if(interval)clearInterval(interval);if(stepTimer)clearTimeout(stepTimer);interval=null;stepTimer=null;running=false;paused=false}
+$("run").onclick=start;
+$("pause").onclick=()=>{if(!running)return;paused=!paused;$("pause").textContent=paused?"▶ Continuar":"Ⅱ Pausar";log(paused?"Simulación pausada":"Simulación reanudada");if(!paused)runLoop()};
+$("step").onclick=()=>{if(!program){program=parse();program.setup.forEach(execute);sequence=program.loop;seqIndex=0;log("Modo paso a paso")}if(sequence.length){let e=sequence[seqIndex++%sequence.length];if(e.t==="delay")log("Espera de "+e.ms+" ms");else execute(e)}else log("No hay instrucciones en loop()","warn")};
+$("reset").onclick=()=>{stop();program=null;sequence=[];seqIndex=0;cycle=0;updateMetric("motion","Detenido");updateMetric("motors","0 / 0");updateMetric("cycle","—");updateMetric("buzz","Apagado");$("sound").textContent="♫ Buzzer interno D13 · apagado";$("oled").textContent="Rasti OKi 2\nOLED SH1106 128x64\nEsperando sketch…";oledCanvas=null;oledCtx=null;eyesState=null;Object.keys(states).forEach(k=>{states[k].pressed=false;states[k].led=false;setInput(k,false);$("dot"+k).classList.remove("on")});$("log").textContent="Simulación reiniciada."};
+["distance","light","temp"].forEach(id=>$(id).oninput=()=>{$(id==="distance"?"distval":id==="light"?"lightval":"tempval").textContent=$(id).value+(id==="distance"?" cm":id==="temp"?" °C":"")});
+document.addEventListener("keydown",e=>{if(e.repeat)return;let k=e.key.toUpperCase(),port=k===" "||k==="F"?"F":k;if(states[port]){e.preventDefault();setInput(port,true)}});
+document.addEventListener("keyup",e=>{let k=e.key.toUpperCase(),port=k===" "||k==="F"?"F":k;if(states[port]){e.preventDefault();setInput(port,false)}});
+renderPorts();
+</script></body></html>

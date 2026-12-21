@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Arduino Rasti — simulador visual</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101820;color:#e9f2f8;font:15px system-ui,Arial}
+header{padding:16px 20px;background:#172733;border-bottom:1px solid #385061}h1{font-size:21px;margin:0 0 4px}p{margin:0;color:#a9bdca}
+main{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:14px;max-width:1400px;margin:auto}
+.panel{background:#1b2935;border:1px solid #344b5c;border-radius:12px;padding:13px;min-width:0}h2{font-size:16px;margin:0 0 10px}
+textarea{width:100%;height:460px;resize:vertical;background:#080e13;color:#d2f7e4;border:1px solid #3b5364;border-radius:8px;padding:12px;font:13px/1.5 Consolas,monospace}
+button{border:0;border-radius:7px;padding:9px 13px;font-weight:700;background:#42d6a4;color:#092017;cursor:pointer;margin:8px 5px 0 0}button.secondary{background:#354c5d;color:#f2f7fb}
+#scene{height:460px;position:relative;overflow:hidden;border-radius:8px;background-color:#0b141b;background-image:radial-gradient(#314653 1px,transparent 1px);background-size:20px 20px;border:1px solid #405363}
+#bot{position:absolute;width:116px;height:142px;left:50%;top:53%;transform:translate(-50%,-50%) rotate(0deg)}
+.chassis{position:absolute;left:20px;top:14px;width:76px;height:114px;border-radius:16px;background:linear-gradient(140deg,#3bd5a0,#08775d);border:3px solid #8effd4;box-shadow:0 0 20px #23c58c45}
+.wheel{position:absolute;top:38px;width:18px;height:65px;background:repeating-linear-gradient(0deg,#222 0 6px,#667783 6px 9px);border:2px solid #8295a1;border-radius:5px}.wheel.spin{animation:wheelspin .16s linear infinite}@keyframes wheelspin{to{background-position:0 15px}}.wl{left:0}.wr{right:0}.nose{position:absolute;top:0;left:48px;color:#ffe17c;font-size:22px}
+#oled{position:absolute;left:50%;top:14px;transform:translateX(-50%);width:220px;height:95px;background:#020b07;border:4px solid #647d87;border-radius:5px;color:#65ffa7;display:flex;align-items:center;justify-content:center;text-align:center;white-space:pre-wrap;font:14px monospace;padding:6px}
+#status{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.chip{background:#0d171f;border:1px solid #3c5364;border-radius:8px;padding:8px;color:#b8d1df;flex:1;min-width:100px}
+.ports{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
+.port{background:#0d171f;border:1px solid #3c5364;border-radius:9px;padding:9px;text-align:center}
+.port strong{display:block;color:#e9f2f8;margin-bottom:5px}
+.led{width:18px;height:18px;border-radius:50%;margin:4px auto 8px;background:#26343d;border:2px solid #71838e;box-shadow:inset 0 0 5px #000}
+.led.on{background:#ff4242;border-color:#ff9b9b;box-shadow:0 0 12px #ff4242}
+.port button{margin:2px 0 0;padding:6px 8px;font-size:12px;width:100%}
+.port .keyhint{font:11px monospace;color:#9fb5c3}
+#log{height:130px;overflow:auto;background:#0b1117;border-radius:8px;padding:8px;font:12px monospace;color:#b9d5e5;margin-top:10px}
+small{display:block;color:#a9bdca;line-height:1.5;margin-top:9px}
+@keyframes pulse{from{opacity:.35;transform:translateX(-50%) scale(.9)}to{opacity:1;transform:translateX(-50%) scale(1.12)}}\n@media(max-width:850px){main{grid-template-columns:1fr}textarea,#scene{height:360px}}
+</style></head>
+<body>
+<header><h1>🤖 Simulador Arduino Rasti</h1><p>Escribí/pegá sketch Arduino y visualizá acciones que el simulador pueda reconocer.</p></header>
+<main>
+<section class="panel"><h2>1 — Código Arduino</h2>
+<textarea id="src" spellcheck="false">#include <Arduino.h>
+#include <Wire.h>
+#include <SoftwareSerial.h>
+#include <TimerFreeTone.h>
+#include <DCMotorRastiDual.h>
+#include <U8glib.h>
+
+MeDCMotor motor_9(9);
+MeDCMotor motor_10(10);
+String strValue;
+DCMotorRastiDual motorDual = DCMotorRastiDual();
+U8GLIB_SH1106_128X64 u8g(U8G_I2C_OPT_NONE);
+
+void move(int direction, int speed) {
+  int leftSpeed = 0, rightSpeed = 0;
+  if(direction == 1) { leftSpeed=speed; rightSpeed=speed; }
+  else if(direction == 2) { leftSpeed=-speed; rightSpeed=-speed; }
+  else if(direction == 3) { leftSpeed=-speed; rightSpeed=speed; }
+  else if(direction == 4) { leftSpeed=speed; rightSpeed=-speed; }
+  motor_9.run(leftSpeed);
+  motor_10.run(rightSpeed);
+}
+void setup() {
+  pinMode(8, OUTPUT);
+  pinMode(13, OUTPUT);
+  strValue = String("Hola Mundo");
+  u8g.firstPage();
+  do { u8g.print(strValue); } while(u8g.nextPage());
+  motorDual.motorDual(1,0,1,100);
+  TimerFreeTone(13, 262, 500);
+}
+void loop() { _loop(); }
+void _loop() { }</textarea>
+<div><button id="run">▶ Ejecutar</button><button class="secondary" id="pause">⏸ Pausar</button><button class="secondary" id="reset">↺ Reiniciar</button></div>
+<small>Es un intérprete visual simplificado, no un compilador Arduino completo. Reconoce también el patrón de animación U8glib `dibujarOjos()` con `drawRBox`, `drawDisc`, `millis()`, cambios de mirada y parpadeo. Reconoce `setup`, `loop`, `move(d,s)`, `delay(ms)`, `motorDual.motorDual`, `motor.run`, `pinMode`, `digitalWrite`, `u8g.print`/`strValue=String(...)` y `TimerFreeTone`. El código se analiza localmente en este archivo.</small>
+</section>
+<section class="panel"><h2>2 — Robot y módulos</h2>
+<div id="scene"><div id="oled">OLED<br>(sin texto)</div><canvas id="eyesCanvas" width="512" height="256" style="display:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(100%,512px);height:auto;background:#020b07;border:5px solid #647d87;border-radius:5px;image-rendering:pixelated"></canvas><div id="soundwave" style="position:absolute;left:50%;bottom:14px;transform:translateX(-50%);color:#ffe17c;font-size:25px;display:none;animation:pulse .2s infinite alternate">♫ )))</div><div id="bot"><div class="nose">▲</div><div class="wheel wl"></div><div class="wheel wr"></div><div class="chassis"></div></div></div>
+<div id="status"><div class="chip" id="motion">Movimiento: quieto</div><div class="chip" id="motor">Motores: apagados</div><div class="chip" id="buzzer">Buzzer: apagado</div><div class="chip" id="pins">Pines: —</div></div>
+<h2 style="margin-top:12px">Puertos A–H (teclas A–H)</h2><div id="ports" class="ports"></div><small>Los puertos A–H representan 8 entradas/salidas virtuales (pines 0–7). Mantené presionada la tecla indicada o usá el botón para activar una entrada.</small><h2 style="margin-top:12px">Eventos interpretados</h2><div id="log">Listo. Tocá Ejecutar.</div></section>
+</main>
+<script>
+const el=id=>document.getElementById(id);
+let timer=null,paused=false,queue=[],qi=0,px=50,py=53,rot=0;
+const portState=Array.from({length:8},()=>({pressed:false,led:false,mode:'INPUT'}));
+const portNames='ABCDEFGH';
+function pinPort(pin){return Number.isInteger(pin)&&pin>=0&&pin<=7?pin:-1}
+function renderPorts(){
+ el('ports').innerHTML='';
+ portNames.split('').forEach((name,i)=>{
+  const d=document.createElement('div');d.className='port';
+  d.innerHTML=`<strong>Puerto ${name}</strong><div class="led" id="led${i}"></div><div class="keyhint">Pin ${i} · tecla ${name}</div><button class="secondary" type="button" id="btn${i}">Pulsador: OFF</button>`;
+  el('ports').appendChild(d);
+  el('btn'+i).onmousedown=()=>setButton(i,true);
+  el('btn'+i).onmouseup=el('btn'+i).onmouseleave=()=>setButton(i,false);
+  el('btn'+i).ontouchstart=e=>{e.preventDefault();setButton(i,true)};
+  el('btn'+i).ontouchend=()=>setButton(i,false);
+ });
+}
+function setButton(i,on){
+ portState[i].pressed=on;
+ const b=el('btn'+i);if(b)b.textContent='Pulsador: '+(on?'ON':'OFF');
+ if(on)say(`Pulsador ${portNames[i]} (pin ${i}) presionado`);
+}
+function say(t){let d=document.createElement('div');d.textContent='• '+t;el('log').appendChild(d);el('log').scrollTop=el('log').scrollHeight}
+function wheels(on){document.querySelectorAll('.wheel').forEach(w=>w.classList.toggle('spin',!!on))}
+function pose(){el('bot').style.left=px+'%';el('bot').style.top=py+'%';el('bot').style.transform=`translate(-50%,-50%) rotate(${rot}deg)`}
+function setLed(pin,on){
+ const i=pinPort(pin);if(i<0)return;
+ portState[i].led=on;
+ const led=el('led'+i);if(led)led.classList.toggle('on',on);
+}
+function reset(){
+ clearTimeout(timer);timer=null;paused=false;qi=0;px=50;py=53;rot=0;pose();
+ el('motion').textContent='Movimiento: quieto';el('motor').textContent='Motores: apagados';el('buzzer').textContent='Buzzer: apagado';
+ el('soundwave').style.display='none';wheels(false);el('pins').textContent='Pines: —';el('oled').textContent='OLED\\n(sin texto)';
+ portState.forEach((p,i)=>{p.pressed=false;p.led=false;p.mode='INPUT';setLed(i,false);const b=el('btn'+i);if(b)b.textContent='Pulsador: OFF'});
+ el('log').textContent='Simulación reiniciada.';el('pause').textContent='⏸ Pausar';
+}
+function extract(){
+ const c=el('src').value, ev=[];
+ let texts=[...c.matchAll(/strValue\s*=\s*String\s*\(\s*["']([^"']*)["']\s*\)/g)].map(m=>m[1]);
+ texts.push(...[...c.matchAll(/u8g\.print\s*\(\s*["']([^"']*)["']\s*\)/g)].map(m=>m[1]));
+ texts.push(...[...c.matchAll(/u8g\.print\s*\(\s*strValue\s*\)/g)].map(()=>texts.length?texts[texts.length-1]:''));
+ if(texts.length)ev.push({t:'display',v:texts[texts.length-1],at:0});
+ [...c.matchAll(/pinMode\s*\(\s*(\d+)\s*,\s*(OUTPUT|INPUT)\s*\)/gi)].forEach(m=>ev.push({t:'pinmode',p:+m[1],v:m[2].toUpperCase(),at:m.index}));
+ // Conditional digital input: supports common HIGH/LOW if/else blocks with digitalWrite statements.
+ const conditionalRanges=[];
+ [...c.matchAll(/if\s*\(\s*digitalRead\s*\(\s*(\d+)\s*\)\s*==\s*(HIGH|LOW)\s*\)\s*\{([^}]*)\}(?:\s*else\s*\{([^}]*)\})?/gi)].forEach(m=>{
+  conditionalRanges.push([m.index,m.index+m[0].length]);
+  const parseWrites=body=>[...body.matchAll(/digitalWrite\s*\(\s*(\d+)\s*,\s*(HIGH|LOW)\s*\)/gi)].map(x=>({pin:+x[1],v:x[2].toUpperCase()}));
+  ev.push({t:'condition',input:+m[1],equals:m[2].toUpperCase(),yes:parseWrites(m[3]),no:parseWrites(m[4]||''),at:m.index});
+ });
+ [...c.matchAll(/digitalWrite\s*\(\s*(\d+)\s*,\s*(HIGH|LOW)\s*\)/gi)].forEach(m=>{
+  if(!conditionalRanges.some(([a,b])=>m.index>=a&&m.index<b))ev.push({t:'pinwrite',p:+m[1],v:m[2].toUpperCase(),at:m.index});
+ });
+ [...c.matchAll(/TimerFreeTone\s*\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)/g)].forEach(m=>ev.push({t:'tone',pin:+m[1],hz:+m[2],ms:+m[3],at:m.index}));
+ [...c.matchAll(/motorDual\.motorDual\s*\(([^)]*)\)/g)].forEach(m=>ev.push({t:'dual',args:m[1],at:m.index}));
+ [...c.matchAll(/motor_(\d+)\.run\s*\(\s*(-?\w+)\s*\)/g)].forEach(m=>ev.push({t:'motorRun',pin:+m[1],value:m[2],at:m.index}));
+ [...c.matchAll(/move\s*\(\s*([1-4])\s*,\s*(-?\d+)\s*\)\s*;[\s\S]{0,180}?delay\s*\(\s*(\d+)\s*\)/g)].forEach(m=>ev.push({t:'move',dir:+m[1],speed:Math.abs(+m[2]),ms:+m[3],at:m.index}));
+ [...c.matchAll(/delay\s*\(\s*(\d+)\s*\)/g)].forEach(m=>{if(!ev.some(e=>e.t==='move'&&e.ms===+m[1]))ev.push({t:'delay',ms:+m[1],at:m.index})});
+ if(!ev.length)ev.push({t:'idle',at:0});
+ return ev.sort((a,b)=>a.at-b.at);
+}
+function next(){
+ if(paused)return;
+ if(qi>=queue.length){el('motion').textContent='Movimiento: sketch terminado';el('motor').textContent='Motores: quietos';return}
+ const a=queue[qi++];
+ switch(a.t){
+ case'display':el('oled').textContent=a.v||'(vacío)';say('OLED muestra «'+a.v+'»');timer=setTimeout(next,350);break;
+ case'pinmode':el('pins').textContent=`Pin ${a.p}: ${a.v}`;say(`pinMode(${a.p}, ${a.v})`);{let i=pinPort(a.p);if(i>=0)portState[i].mode=a.v}timer=setTimeout(next,180);break;
+ case'pinwrite':setLed(a.p,a.v==='HIGH');el('pins').textContent=`Pin ${a.p}: ${a.v}`;say(`digitalWrite pin ${a.p} = ${a.v}`);timer=setTimeout(next,180);break;
+ case'condition':{
+  const pressed=pinPort(a.input)>=0?portState[a.input].pressed:false;
+  const matched=(a.equals==='HIGH')===pressed,actions=matched?a.yes:a.no;
+  say(`digitalRead(${a.input}) = ${pressed?'HIGH':'LOW'} → ${actions.length?'se ejecuta la condición':'sin cambio de salida'}`);
+  actions.forEach(w=>{setLed(w.pin,w.v==='HIGH');say(`LED/pin ${w.pin}: ${w.v}`)});
+  timer=setTimeout(next,180);break}
+ case'tone':el('soundwave').style.display='block';el('buzzer').textContent=`Buzzer: ${a.hz} Hz, ${a.ms} ms (pin ${a.pin})`;say(`Tono ${a.hz} Hz durante ${a.ms} ms en pin ${a.pin}`);timer=setTimeout(()=>{el('buzzer').textContent='Buzzer: apagado';el('soundwave').style.display='none';next()},Math.min(a.ms,2500));break;
+ case'dual':el('motor').textContent='Motores: activación DCMotorRastiDual';wheels(true);say('DCMotorRastiDual.motorDual('+a.args+') — sentido/acción aproximados');timer=setTimeout(()=>{wheels(false);el('motor').textContent='Motores: quietos (sin move)';next()},900);break;
+ case'motorRun':wheels(true);el('motor').textContent=`Motor pin ${a.pin}: ${a.value}`;say(`motor_${a.pin}.run(${a.value})`);timer=setTimeout(()=>{wheels(false);next()},700);break;
+ case'move':{
+  let names={1:'avanza',2:'retrocede',3:'gira izquierda',4:'gira derecha'};el('motion').textContent=`Movimiento: ${names[a.dir]}`;el('motor').textContent='Motores: velocidad '+a.speed;wheels(a.speed>0);
+  say(`${names[a.dir]} a velocidad ${a.speed} durante ${a.ms} ms`);
+  let d=Math.min(16,a.ms/1000*a.speed/100*10);
+  if(a.dir===1){px+=Math.sin(rot*Math.PI/180)*d;py-=Math.cos(rot*Math.PI/180)*d}
+  if(a.dir===2){px-=Math.sin(rot*Math.PI/180)*d;py+=Math.cos(rot*Math.PI/180)*d}
+  if(a.dir===3)rot-=Math.min(90,a.ms/1000*80*a.speed/100);
+  if(a.dir===4)rot+=Math.min(90,a.ms/1000*80*a.speed/100);
+  px=Math.max(7,Math.min(93,px));py=Math.max(20,Math.min(90,py));pose();
+  timer=setTimeout(()=>{el('motor').textContent='Motores: quietos';wheels(false);next()},Math.min(a.ms,3000));break}
+ case'delay':say(`delay(${a.ms}) — espera`);timer=setTimeout(next,Math.min(a.ms,2000));break;
+ default:say('No se encontraron acciones compatibles en el código.');el('motion').textContent='Movimiento: sin acción';
+ }
+}
+
+// --- Interpretación específica de animaciones U8glib con ojos ---
+let eyesMode=false, eyesRAF=0, eyesLast=0, eyesStart=0;
+let eyesX=0, eyesY=0, eyesClosed=false, eyesLookAt=0, eyesBlinkAt=0, eyesBlinkStart=0;
+const eyesCanvas=el('eyesCanvas');
+const eyesCtx=eyesCanvas.getContext('2d');
+
+function drawEyes(){
+ const c=eyesCtx;
+ c.fillStyle='#020b07';c.fillRect(0,0,512,256);
+ c.save();c.scale(4,4);
+ c.fillStyle='#65ffa7';
+ if(eyesClosed){
+   c.fillRect(12,32,44,2);c.fillRect(72,32,44,2);
+ }else{
+   // Ojos blancos (drawRBox) y pupilas oscuras (setColorIndex(0)).
+   const rounded=(x,y,w,h,r)=>{c.beginPath();c.moveTo(x+r,y);c.lineTo(x+w-r,y);c.quadraticCurveTo(x+w,y,x+w,y+r);c.lineTo(x+w,y+h-r);c.quadraticCurveTo(x+w,y+h,x+w-r,y+h);c.lineTo(x+r,y+h);c.quadraticCurveTo(x,y+h,x,y+h-r);c.lineTo(x,y+r);c.quadraticCurveTo(x,y,x+r,y);c.closePath();};
+   rounded(12,8,44,48,12);rounded(72,8,44,48,12);c.fill();
+   c.fillStyle='#020b07';
+   c.beginPath();c.arc(34+eyesX,32+eyesY,10,0,Math.PI*2);c.arc(94+eyesX,32+eyesY,10,0,Math.PI*2);c.fill();
+   // Brillos visibles para dar volumen a las pupilas.
+   c.fillStyle='#baffd5';
+   c.beginPath();c.arc(30+eyesX,28+eyesY,3,0,Math.PI*2);c.arc(90+eyesX,28+eyesY,3,0,Math.PI*2);c.fill();
+ }
+ c.restore();
+}
+function eyesReset(){
+ eyesX=0;eyesY=0;eyesClosed=false;eyesLookAt=0;eyesBlinkAt=0;eyesBlinkStart=0;
+ eyesStart=performance.now();eyesLast=eyesStart;
+ el('oled').style.display='none';el('eyesCanvas').style.display='block';
+ el('motion').textContent='Animación: ojos activos';
+ el('motor').textContent='Motores: apagados';
+ el('buzzer').textContent='Buzzer: apagado';
+ el('pins').textContent='OLED SH1106: 128×64';
+ el('log').textContent='';
+ say('Sketch U8glib reconocido: ojos animados en OLED SH1106 128×64.');
+ say('Mirada: cambia cada 900 ms · Parpadeo: cada 3500 ms durante 180 ms.');
+ drawEyes();
+}
+function eyesFrame(ts){
+ if(!eyesMode||paused){eyesRAF=0;return}
+ const now=ts-eyesStart;
+ updateMelody(now);
+ if(now-eyesLookAt>=900){
+   eyesLookAt=now;
+   if(eyesX===0){eyesX=8;eyesY=0}
+   else if(eyesX===8){eyesX=-8;eyesY=0}
+   else{eyesX=0;eyesY=3}
+ }
+ if(!eyesClosed&&now-eyesBlinkAt>=3500){
+   eyesClosed=true;eyesBlinkStart=now;eyesBlinkAt=now;
+   say('Parpadeo');
+ }
+ if(eyesClosed&&now-eyesBlinkStart>=180)eyesClosed=false;
+ drawEyes();
+ eyesRAF=requestAnimationFrame(eyesFrame);
+}
+
+// --- Buzzer virtual: interpreta tone(), noTone() y la tabla nocheDePaz[] ---
+let audioCtx=null, melody=[], melodyIndex=0, melodyStartedAt=0, melodyNoteAt=0;
+let activeOsc=null, activeGain=null, melodyEnabled=false;
+function stopVirtualBuzzer(){
+ if(activeOsc){try{activeOsc.stop()}catch(e){};activeOsc=null}
+ if(activeGain){try{activeGain.disconnect()}catch(e){};activeGain=null}
+ melodyEnabled=false;
+ el('soundwave').style.display='none';
+ el('buzzer').textContent='Buzzer: apagado';
+}
+function parseMelody(code){
+ const match=code.match(/const\s+Nota\s+\w+\s*\[\s*\]\s*=\s*\{([\s\S]*?)\}\s*;/);
+ if(!match)return [];
+ return [...match[1].matchAll(/\{\s*(SILENCIO|\d+)\s*,\s*(\d+)\s*\}/g)]
+   .map(m=>({hz:m[1]==='SILENCIO'?0:Number(m[1]),ms:Number(m[2])}));
+}
+function startMelody(code){
+ stopVirtualBuzzer();
+ melody=parseMelody(code);
+ if(!melody.length)return;
+ const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+ if(!AudioContextClass){say('Este navegador no permite audio WebAudio.');return}
+ try{
+   audioCtx=audioCtx||new AudioContextClass();
+   audioCtx.resume();
+   melodyIndex=0;melodyNoteAt=0;melodyStartedAt=0;melodyEnabled=true;
+   say('Buzzer D13: melodía detectada ('+melody.length+' notas).');
+ }catch(err){say('No se pudo iniciar el audio: '+err.message)}
+}
+function updateMelody(elapsed){
+ if(!melodyEnabled||!melody.length||!audioCtx)return;
+ if(elapsed<melodyNoteAt)return;
+ if(activeOsc){try{activeOsc.stop()}catch(e){};activeOsc=null}
+ if(activeGain){try{activeGain.disconnect()}catch(e){};activeGain=null}
+ const note=melody[melodyIndex];
+ const duration=Math.max(40,note.ms);
+ melodyNoteAt=elapsed+duration;
+ if(note.hz>0){
+   const osc=audioCtx.createOscillator(), gain=audioCtx.createGain();
+   osc.type='square';osc.frequency.value=note.hz;
+   gain.gain.setValueAtTime(0.0001,audioCtx.currentTime);
+   gain.gain.linearRampToValueAtTime(0.12,audioCtx.currentTime+0.015);
+   gain.gain.setValueAtTime(0.12, audioCtx.currentTime+Math.max(0.02,duration/1000-0.025));
+   gain.gain.linearRampToValueAtTime(0.0001,audioCtx.currentTime+duration/1000);
+   osc.connect(gain);gain.connect(audioCtx.destination);osc.start();osc.stop(audioCtx.currentTime+duration/1000);
+   activeOsc=osc;activeGain=gain;
+   el('soundwave').style.display='block';
+   el('buzzer').textContent=`Buzzer D13: ${note.hz} Hz`;
+ }else{
+   el('soundwave').style.display='none';el('buzzer').textContent='Buzzer D13: silencio';
+ }
+ melodyIndex=(melodyIndex+1)%melody.length;
+}
+function runEyesInterpreter(code){
+ eyesMode=true;paused=false;eyesReset();startMelody(code);
+ if(eyesRAF)cancelAnimationFrame(eyesRAF);
+ eyesRAF=requestAnimationFrame(eyesFrame);
+}
+
+document.addEventListener('keydown',e=>{if(e.repeat)return;const i=portNames.indexOf(e.key.toUpperCase());if(i>=0){e.preventDefault();setButton(i,true)}});
+document.addEventListener('keyup',e=>{const i=portNames.indexOf(e.key.toUpperCase());if(i>=0){e.preventDefault();setButton(i,false)}});
+el('run').onclick=()=>{
+ const code=el('src').value;
+ const isEyes=/void\s+dibujarOjos\s*\(/.test(code) &&
+   /ojosCerrados/.test(code) && /miradaX/.test(code) &&
+   /drawRBox/.test(code) && /drawDisc/.test(code) &&
+   /tiempoMirada/.test(code) && /tiempoParpadeo/.test(code);
+ if(isEyes){clearTimeout(timer);reset();runEyesInterpreter(code);return}
+ stopVirtualBuzzer();eyesMode=false;if(eyesRAF)cancelAnimationFrame(eyesRAF);eyesRAF=0;
+ el('eyesCanvas').style.display='none';el('oled').style.display='flex';
+ reset();queue=extract();el('log').textContent='Análisis del sketch…';say('Detectadas '+queue.length+' acciones visualizables.');el('motion').textContent='Movimiento: ejecutando';next()
+};
+el('pause').onclick=()=>{if(eyesMode){paused=!paused;if(paused){if(eyesRAF)cancelAnimationFrame(eyesRAF);eyesRAF=0;if(activeOsc){try{activeOsc.stop()}catch(e){};activeOsc=null}el('pause').textContent='▶ Continuar';el('motion').textContent='Animación: pausada'}else{el('pause').textContent='⏸ Pausar';eyesStart=performance.now()-(eyesLookAt);eyesRAF=requestAnimationFrame(eyesFrame);el('motion').textContent='Animación: ojos activos'}return}paused=!paused;if(paused){clearTimeout(timer);el('pause').textContent='▶ Continuar';el('motion').textContent='Movimiento: pausado'}else{el('pause').textContent='⏸ Pausar';el('motion').textContent='Movimiento: ejecutando';next()}};
+el('reset').onclick=()=>{stopVirtualBuzzer();eyesMode=false;if(eyesRAF)cancelAnimationFrame(eyesRAF);eyesRAF=0;el('eyesCanvas').style.display='none';el('oled').style.display='flex';reset();};
+renderPorts();
+</script></body></html>
